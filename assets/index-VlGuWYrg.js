@@ -1,0 +1,1 @@
+import{b as o,i as n}from"./react-C_ELvzJL.js";import{f as s}from"./index-DBf4UVQQ.js";var u=n.useId||(()=>{}),i=0;function x(t){const[e,r]=o.useState(u());return s(()=>{r(a=>a??String(i++))},[t]),t||(e?`radix-${e}`:"")}var c=o.createContext(void 0);function v(t){const e=o.useContext(c);return t||e||"ltr"}export{x as a,v as u};
