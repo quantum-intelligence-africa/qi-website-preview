@@ -18,6 +18,10 @@
   # RewriteCond %{HTTPS} off
   # RewriteRule ^(.*)$ https://%{HTTP_HOST}/$1 [R=301,L]
 
+  # Team analytics (PHP) and the tracking endpoint are served as-is.
+  RewriteRule ^analytics/?$ /analytics/index.php [L]
+  RewriteRule ^(analytics|api)/ - [L]
+
   # Allow direct access to index.html
   RewriteRule ^index\.html$ - [L]
 
