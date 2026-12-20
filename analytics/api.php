@@ -44,11 +44,12 @@ $kpi = function (string $x, string $y) use ($one): array {
     SUM(converted) conversions, AVG(max_scroll) avg_scroll
     FROM sessions WHERE started BETWEEN ? AND ?", [$x, $y]);
   $n = max(1, (int)$s['sessions']);
+  if ((int)$s['sessions'] === 0) $s['engaged_sessions'] = 0;
   return [
     'visitors' => (int)$s['visitors'], 'new_visitors' => (int)$s['new_visitors'], 'sessions' => (int)$s['sessions'],
     'pageviews' => (int)$s['pageviews'], 'pages_per_session' => round(((int)$s['pageviews']) / $n, 2),
     'avg_engaged_s' => (int)round((float)$s['avg_engaged']), 'engagement_rate' => round(100 * (int)$s['engaged_sessions'] / $n, 1),
-    'bounce_rate' => round(100 - 100 * (int)$s['engaged_sessions'] / $n, 1), 'conversions' => (int)$s['conversions'],
+    'bounce_rate' => (int)$s['sessions'] ? round(100 - 100 * (int)$s['engaged_sessions'] / $n, 1) : 0, 'conversions' => (int)$s['conversions'],
     'conversion_rate' => round(100 * (int)$s['conversions'] / $n, 2), 'avg_scroll' => (int)round((float)$s['avg_scroll']),
   ];
 };
