@@ -41,9 +41,21 @@ try {
       s($c['dev'] ?? '', 10), s($c['os'] ?? '', 16), s($c['br'] ?? '', 20), s($c['sc'] ?? '', 16), s($c['lang'] ?? '', 16), $tz,
       t10x_country($tz, (string)($c['lang'] ?? '')), s($c['conn'] ?? '', 8)]);
 
+  // location: only for visitors who accepted cookies, once per session
+  $cs = !empty($c['cs']) ? 1 : 0;
+  if ($cs) {
+    $st = $db->prepare("SELECT consent, city FROM sessions WHERE sid=?"); $st->execute([$sid]); $row = $st->fetch();
+    if ($row && !(int)$row['consent']) {
+      $g = t10x_geo(t10x_ip());
+      $db->prepare("UPDATE sessions SET consent=1, city=?, region=?, ip_country=?, lat=?, lon=? WHERE sid=?")
+        ->execute([$g['city'] ?? '', $g['region'] ?? '', $g['country'] ?? '', $g['lat'] ?? null, $g['lon'] ?? null, $sid]);
+      if (!empty($g['country'])) $db->prepare("UPDATE sessions SET country=? WHERE sid=?")->execute([$g['country'], $sid]);
+    }
+  }
+
   $ins = $db->prepare("INSERT INTO events (ts,vid,sid,nv,type,path,title,label,val,val2,tag,txt,href,elid,meta) VALUES (FROM_UNIXTIME(?),?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
   $pv = 0; $eng = 0; $scroll = 0; $conv = 0; $exit = '';
-  $allowed = ['pageview','page_end','engage','scroll','click','cta','call','email','whatsapp','outbound','download','form_start','form_submit','rage_click','dead_click','copy','js_error','vitals','not_found','custom'];
+  $allowed = ['pageview','page_end','engage','scroll','click','cta','call','email','whatsapp','outbound','download','form_start','form_submit','rage_click','dead_click','copy','js_error','vitals','not_found','custom','consent'];
   foreach ($evs as $e) {
     if (!is_array($e)) continue;
     $type = s($e['t'] ?? '', 20);

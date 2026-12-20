@@ -87,7 +87,11 @@ $o['loyalty'] = $q("SELECT CASE WHEN nv=1 THEN 'New' ELSE 'Returning' END k, COU
 
 $o['clicks'] = $q("SELECT type, txt, path, MAX(href) href, COUNT(*) n, COUNT(DISTINCT vid) users FROM events WHERE type IN ('click','cta','call','email','whatsapp','outbound','download') AND $W $PW GROUP BY type, txt, path ORDER BY n DESC LIMIT 50", array_merge($P, $PP));
 $o['actions'] = $q("SELECT type k, COUNT(*) n, COUNT(DISTINCT vid) users FROM events WHERE type IN ('cta','call','email','whatsapp','outbound','download','form_start','form_submit','copy') AND $W GROUP BY type ORDER BY n DESC", $P);
-$o['click_map'] = $q("SELECT val x, val2 y FROM events WHERE type IN ('click','cta','call','email','whatsapp','outbound','download','dead_click') AND $W AND path = ? AND val IS NOT NULL LIMIT 3000", array_merge($P, [$filterPath ?? '/']));
+$dev = in_array($_GET['dev'] ?? '', ['desktop','mobile','tablet'], true) ? $_GET['dev'] : 'desktop';
+$o['click_map'] = $q("SELECT e.val x, e.val2 y FROM events e JOIN sessions s ON s.sid=e.sid WHERE e.type IN ('click','cta','call','email','whatsapp','outbound','download','dead_click','rage_click') AND e.ts BETWEEN ? AND ? AND e.path = ? AND s.device = ? AND e.val IS NOT NULL LIMIT 5000", array_merge($P, [$filterPath ?? '/', $dev]));
+$o['click_dev'] = $dev;
+$o['cities'] = $q("SELECT city, region, country, ROUND(AVG(lat),2) lat, ROUND(AVG(lon),2) lon, COUNT(*) sessions, COUNT(DISTINCT vid) visitors, ROUND(AVG(engaged_s)) avg_engaged_s, SUM(converted) conversions FROM sessions WHERE started BETWEEN ? AND ? AND consent=1 AND lat IS NOT NULL GROUP BY city, region, country ORDER BY sessions DESC LIMIT 300", $P);
+$o['consent'] = $q("SELECT label k, COUNT(DISTINCT vid) visitors FROM events WHERE type='consent' AND $W GROUP BY label", $P);
 $o['scroll'] = $q("SELECT path, SUM(val=25) s25, SUM(val=50) s50, SUM(val=75) s75, SUM(val=90) s90, SUM(val=100) s100 FROM events WHERE type='scroll' AND $W GROUP BY path ORDER BY s25 DESC LIMIT 25", $P);
 $o['flows'] = $q("SELECT label src, path dst, COUNT(*) n FROM events WHERE type='pageview' AND label<>'' AND $W GROUP BY src, dst ORDER BY n DESC LIMIT 30", $P);
 $o['forms'] = $q("SELECT path, SUM(type='form_start') starts, SUM(type='form_submit') submits FROM events WHERE type IN ('form_start','form_submit') AND $W GROUP BY path ORDER BY starts DESC", $P);

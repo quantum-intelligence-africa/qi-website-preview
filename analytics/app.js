@@ -8,7 +8,7 @@
   const today = () => { const d = new Date(Date.now() + 3 * 3600e3); return ymd(d); };
   const minus = (n) => ymd(new Date(Date.now() + 3 * 3600e3 - n * 86400e3));
 
-  const state = { tab: "live", from: minus(6), to: today(), preset: "7", path: "/", data: null, live: null };
+  const state = { dev: "desktop", tab: "live", from: minus(6), to: today(), preset: "7", path: "/", data: null, live: null };
   const charts = {};
   const app = $("#app");
   app.innerHTML = `
@@ -22,7 +22,7 @@
     <a href="https://analytics.google.com/analytics/web/#/p571065990/reports/intelligenthome" target="_blank" rel="noopener">Google Analytics ↗</a>
     <a href="?logout=1">Sign out</a>
   </div>
-  <div class="tabs">${["Live", "Overview", "Pages", "Acquisition", "Audience", "Behaviour", "Conversions", "Content", "Quality", "Sessions"].map((t) => `<button data-t="${t.toLowerCase()}">${t}</button>`).join("")}</div></div>
+  <div class="tabs">${["Live", "Overview", "Map", "Pages", "Acquisition", "Audience", "Behaviour", "Heatmap", "Conversions", "Content", "Quality", "Sessions"].map((t) => `<button data-t="${t.toLowerCase()}">${t}</button>`).join("")}</div></div>
   <main class="dash" id="view"></main>`;
 
   const setActive = () => {
@@ -43,7 +43,7 @@
   }
   async function load() {
     setActive();
-    state.data = await get({ r: "all", from: state.from, to: state.to, path: state.path });
+    state.data = await get({ r: "all", from: state.from, to: state.to, path: state.path, dev: state.dev });
     if (state.tab !== "live") render();
   }
   async function loadLive() {
@@ -105,6 +105,19 @@
         ${card("Channels", table(D.channels, [{ k: "k", h: "Channel" }, N("sessions", "Sessions"), N("conversions", "Leads")], { bar: "sessions" }))}
         ${card("Countries", table(D.countries.slice(0, 8), [{ k: "k", h: "Country" }, N("sessions", "Sessions")], { bar: "sessions" }))}
       </div>`;
+    },
+    map() {
+      const D = state.data, C = D.consent || [];
+      const acc = +(C.find((r) => r.k === "granted") || {}).visitors || 0, dec = +(C.find((r) => r.k === "denied") || {}).visitors || 0;
+      return `<div class="grid g2">
+        ${card("Where visitors are", `<div id="map"></div>`, "City-level location for visitors who accepted cookies. Circle size = sessions.")}
+        ${card("Cities", table(D.cities, [{ k: "city", h: "City", f: (v, r) => `${esc(v || "(unknown)")}<div class="muted" style="font-size:12px">${esc([r.region, r.country].filter(Boolean).join(", "))}</div>` }, N("sessions", "Sessions"), N("visitors", "Visitors"), N("avg_engaged_s", "Avg time", dur), N("conversions", "Leads")], { bar: "sessions" }), `Cookie choice: ${fmt(acc)} accepted, ${fmt(dec)} declined${acc + dec ? ` (${Math.round((100 * acc) / (acc + dec))}% accept)` : ""}. Age and gender are in Google Analytics, under Demographics.`)}
+      </div>`;
+    },
+    heatmap() {
+      const paths = state.data.pages.map((p) => p.path);
+      if (!paths.includes(state.path)) paths.unshift(state.path);
+      return `<div class="grid">${card("Click heatmap", `<div class="hm-bar"><select id="hm-path">${paths.map((p) => `<option ${p === state.path ? "selected" : ""}>${esc(p)}</option>`).join("")}</select><select id="hm-dev">${["desktop", "mobile", "tablet"].map((d) => `<option ${d === state.dev ? "selected" : ""}>${d}</option>`).join("")}</select><span class="muted" style="align-self:center">${fmt((state.data.click_map || []).length)} clicks</span></div><div class="hm-wrap" id="hm"></div>`, "The live page with every click drawn on it. Red = most clicks. Pick a page and a device type.")}</div>`;
     },
     pages() {
       const D = state.data;
@@ -185,8 +198,62 @@
     return h + "</div>";
   }
 
+  let map;
+  function drawMap(D) {
+    const el = document.getElementById("map");
+    if (!el || !window.L) return;
+    if (map) { map.remove(); map = null; }
+    map = L.map(el, { scrollWheelZoom: false }).setView([-6.8, 37.5], 3);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 12, attribution: "© OpenStreetMap · IP location by DB-IP" }).addTo(map);
+    const max = Math.max(1, ...D.cities.map((c) => +c.sessions));
+    const pts = [];
+    D.cities.forEach((c) => {
+      if (c.lat == null) return;
+      pts.push([+c.lat, +c.lon]);
+      L.circleMarker([+c.lat, +c.lon], { radius: 5 + 20 * Math.sqrt(+c.sessions / max), color: "#C8320E", weight: 1, fillOpacity: 0.45 })
+        .bindTooltip(`${esc(c.city || "?")}, ${esc(c.country)}: ${c.sessions} sessions, ${c.conversions} leads`).addTo(map);
+    });
+    if (pts.length) map.fitBounds(pts, { padding: [30, 30], maxZoom: 7 });
+  }
+  function drawHeat(D) {
+    const box = document.getElementById("hm"); if (!box) return;
+    const W = { desktop: 1280, tablet: 820, mobile: 390 }[state.dev];
+    const scale = Math.min(1, (box.clientWidth - 2) / W);
+    const fr = document.createElement("iframe");
+    fr.src = state.path + (state.path.includes("?") ? "&" : "?") + "qi_heat=1";
+    fr.style.width = W + "px"; fr.style.height = "800px"; fr.style.transform = `scale(${scale})`;
+    box.innerHTML = ""; box.appendChild(fr);
+    fr.onload = () => setTimeout(() => {
+      let H = 3000;
+      try { H = Math.min(15000, fr.contentDocument.documentElement.scrollHeight); fr.contentDocument.querySelectorAll("#qi-consent").forEach((n) => n.remove()); } catch (e) {}
+      fr.style.height = H + "px";
+      const holder = document.createElement("div"); holder.style.cssText = `position:relative;width:${W * scale}px;height:${H * scale}px`;
+      box.innerHTML = ""; holder.appendChild(fr); box.appendChild(holder);
+      const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.style.width = W * scale + "px"; cv.style.height = H * scale + "px"; holder.appendChild(cv);
+      const g = cv.getContext("2d"), pts = D.click_map || [];
+      // density pass
+      const dens = document.createElement("canvas"); dens.width = W; dens.height = H; const d = dens.getContext("2d");
+      pts.forEach((p) => { const x = (p.x / 1000) * W, y = +p.y; const r = 28; const gr = d.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(0,0,0,0.25)"); gr.addColorStop(1, "rgba(0,0,0,0)"); d.fillStyle = gr; d.fillRect(x - r, y - r, 2 * r, 2 * r); });
+      if (!pts.length) return;
+      const img = d.getImageData(0, 0, W, H), px = img.data;
+      for (let i = 0; i < px.length; i += 4) {
+        const a = px[i + 3] / 255; if (!a) continue;
+        const t = Math.min(1, a * 1.6);
+        px[i] = 255; px[i + 1] = Math.round(220 * (1 - t)); px[i + 2] = Math.round(60 * (1 - t)); px[i + 3] = Math.round(70 + 150 * t);
+      }
+      g.putImageData(img, 0, 0);
+    }, 1500);
+  }
+
   function after() {
     const D = state.data;
+    if (state.tab === "map" && D) drawMap(D);
+    if (state.tab === "heatmap" && D) {
+      drawHeat(D);
+      const ps = $("#hm-path"), ds = $("#hm-dev");
+      if (ps) ps.onchange = () => { state.path = ps.value; load(); };
+      if (ds) ds.onchange = () => { state.dev = ds.value; load(); };
+    }
     if (state.tab === "live" && state.live) line("c-live", state.live.perMinute.map((r) => r.m), [{ l: "Page views", d: state.live.perMinute.map((r) => +r.pv) }, { l: "People", d: state.live.perMinute.map((r) => +r.users) }]);
     if (!D) return;
     if (state.tab === "overview") line("c-trend", D.trend.map((r) => r.k), [{ l: "Visitors", d: D.trend.map((r) => +r.visitors) }, { l: "Page views", d: D.trend.map((r) => +r.pageviews) }, { l: "Leads", d: D.trend.map((r) => +r.conversions) }]);
@@ -212,5 +279,5 @@
   if (!views[state.tab]) state.tab = "live";
   render(); loadLive(); load();
   setInterval(loadLive, 5000);
-  setInterval(() => { if (state.tab !== "live" && document.visibilityState === "visible") load(); }, 60000);
+  setInterval(() => { if (!["live", "heatmap", "map"].includes(state.tab) && document.visibilityState === "visible") load(); }, 60000);
 })();

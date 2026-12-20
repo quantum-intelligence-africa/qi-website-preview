@@ -39,7 +39,7 @@ $signedIn = !empty($_SESSION['user']);
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
 <title><?= $signedIn ? 'Analytics' : 'Sign in' ?> · Quantum Intelligence</title>
 <link rel="icon" href="/favicon.ico">
-<link rel="stylesheet" href="/analytics/app.css?v=3">
+<link rel="stylesheet" href="/analytics/app.css?v=4">
 </head><body>
 <?php if (!$signedIn): ?>
 <main class="login">
@@ -56,7 +56,9 @@ $signedIn = !empty($_SESSION['user']);
 </main>
 <?php else: ?>
 <div id="app" data-user="<?= htmlspecialchars($_SESSION['user']) ?>"></div>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-<script src="/analytics/app.js?v=3"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/analytics/app.js?v=4"></script>
 <?php endif; ?>
 </body></html>
