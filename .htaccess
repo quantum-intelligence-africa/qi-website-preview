@@ -22,6 +22,11 @@
   RewriteRule ^analytics/?$ /analytics/index.php [L]
   RewriteRule ^(analytics|api)/ - [L]
 
+  # Search results and old links to /index.html (or /page/index.html):
+  # send visitors to the clean address with a permanent redirect.
+  RewriteCond %{THE_REQUEST} ^[A-Z]+\s/+((?:[^\s?]*/)?)index\.html[\s?] [NC]
+  RewriteRule ^ /%1 [R=301,L,NE]
+
   # Allow direct access to index.html
   RewriteRule ^index\.html$ - [L]
 
