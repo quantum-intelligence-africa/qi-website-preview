@@ -1,1 +1,0 @@
-import{j as a}from"./index-7uX05UTJ.js";import{C as i}from"./blocks-BSr96F0n.js";const x=({title:o,description:s,primary:t,secondary:r,className:m=""})=>a.jsx(i,{title:o,sub:s,primary:t,secondary:r,className:m});export{x as C};
